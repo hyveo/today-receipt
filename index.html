@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 영수증</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f7f0e8;
+      --paper: #fffaf1;
+      --ink: #2e2923;
+      --muted: #8f8171;
+      --line: #e8dcca;
+      --accent: #b46f4c;
+      --accent-dark: #7f4a30;
+      --danger: #c75d54;
+      --shadow: 0 22px 60px rgba(75, 52, 35, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(255, 218, 180, 0.55), transparent 36rem),
+        linear-gradient(135deg, #fbf5ed 0%, var(--bg) 100%);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      line-height: 1.5;
+    }
+
+    .page {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 48px 20px 36px;
+    }
+
+    .hero { margin-bottom: 28px; text-align: center; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 0.88rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 7vw, 4.4rem); letter-spacing: -0.06em; }
+    .subtitle { margin: 10px auto 0; max-width: 560px; color: var(--muted); }
+
+    .app-grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
+
+    .panel, .receipt-shell {
+      background: rgba(255, 250, 241, 0.82);
+      border: 1px solid rgba(232, 220, 202, 0.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .panel { padding: 24px; }
+    .section-title { margin: 0 0 18px; font-size: 1.2rem; }
+
+    form { display: grid; gap: 14px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: grid; gap: 7px; color: var(--muted); font-size: 0.9rem; font-weight: 700; }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fffdf8;
+      color: var(--ink);
+      font: inherit;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    textarea { min-height: 84px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(180, 111, 76, 0.12); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 800;
+      padding: 12px 18px;
+      transition: transform 0.18s, box-shadow 0.18s, opacity 0.18s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    .primary { background: var(--accent); color: white; box-shadow: 0 10px 22px rgba(180, 111, 76, 0.22); }
+    .secondary { background: #efe2d2; color: var(--accent-dark); }
+    .ghost { background: transparent; color: var(--muted); padding-inline: 8px; }
+    .delete { background: #fff0ec; color: var(--danger); padding: 8px 12px; font-size: 0.82rem; }
+
+    .expense-list { display: grid; gap: 10px; margin-top: 22px; }
+    .expense-card { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 253, 248, 0.72); }
+    .expense-card strong { display: block; }
+    .expense-meta { color: var(--muted); font-size: 0.86rem; }
+    .empty { color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 18px; }
+
+    .receipt-shell { padding: 18px; position: sticky; top: 20px; }
+    .receipt {
+      position: relative;
+      overflow: hidden;
+      background: var(--paper);
+      padding: 30px 26px;
+      color: #352d25;
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px rgba(93, 69, 48, 0.05);
+      font-family: "Courier New", Courier, monospace;
+    }
+    .receipt::before, .receipt::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 14px;
+      background: radial-gradient(circle at 8px 7px, transparent 7px, var(--paper) 7.5px) repeat-x;
+      background-size: 16px 14px;
+    }
+    .receipt::before { top: -7px; }
+    .receipt::after { bottom: -7px; transform: rotate(180deg); }
+
+    .receipt-header { text-align: center; border-bottom: 1px dashed #b9aa97; padding-bottom: 18px; margin-bottom: 18px; }
+    .receipt-title { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; letter-spacing: -0.05em; }
+    .receipt-date { margin: 6px 0 0; color: #7d7062; font-size: 0.9rem; }
+    .receipt-items { display: grid; gap: 12px; min-height: 86px; }
+    .receipt-item { border-bottom: 1px dashed #d1c3b0; padding-bottom: 10px; }
+    .receipt-main { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
+    .receipt-detail { margin-top: 4px; color: #7d7062; font-size: 0.82rem; word-break: break-word; }
+    .receipt-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid #4a3a2e; margin-top: 22px; padding-top: 16px; font-weight: 900; }
+    .receipt-total .amount { font-size: 1.35rem; }
+    .receipt-footer { margin-top: 26px; text-align: center; color: #8b7d6e; font-size: 0.82rem; }
+
+    .save-effect {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(46, 41, 35, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .save-effect.active { opacity: 1; }
+
+    .printed-paper {
+      width: min(360px, 86vw);
+      max-height: 78vh;
+      overflow: hidden;
+      background: var(--paper);
+      border-radius: 10px;
+      box-shadow: 0 22px 55px rgba(46, 41, 35, 0.28);
+      transform-origin: top center;
+      animation: printAndTear 1.28s cubic-bezier(0.19, 1, 0.22, 1) both;
+      filter: drop-shadow(0 10px 0 rgba(255, 250, 241, 0.24));
+    }
+
+    .printed-paper::before {
+      content: "";
+      display: block;
+      height: 16px;
+      background:
+        linear-gradient(90deg, rgba(74, 58, 46, 0.34) 50%, transparent 0) 0 0 / 10px 2px repeat-x,
+        radial-gradient(circle at 6px 15px, transparent 6px, var(--paper) 6.5px) 0 0 / 14px 16px repeat-x;
+      animation: perforationShake 0.18s steps(2) 5;
+    }
+
+    .printed-paper .receipt {
+      box-shadow: none;
+      border-radius: 0;
+      transform: scale(0.92);
+      transform-origin: top center;
+    }
+
+    .printed-paper .receipt::before,
+    .printed-paper .receipt::after { display: none; }
+
+    .save-caption {
+      position: fixed;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      color: #fffaf1;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 14px rgba(46, 41, 35, 0.45);
+    }
+
+    @keyframes printAndTear {
+      0% { clip-path: inset(0 0 100% 0); transform: translateY(-42px) scale(0.96); opacity: 0; }
+      35% { clip-path: inset(0 0 0 0); transform: translateY(0) scale(0.96); opacity: 1; }
+      48% { transform: translateY(0) rotate(0.3deg) scale(0.96); }
+      56% { transform: translateY(4px) rotate(-0.6deg) scale(0.96); }
+      64% { transform: translateY(8px) rotate(0.8deg) scale(0.96); }
+      74% { transform: translateY(14px) rotate(-1.2deg) scale(0.96); filter: drop-shadow(0 16px 0 rgba(255, 250, 241, 0.18)); }
+      100% { clip-path: polygon(0 0, 8% 1%, 17% 0, 27% 1.4%, 38% 0.2%, 48% 1.5%, 61% 0, 72% 1.8%, 83% 0.3%, 92% 1.5%, 100% 0, 100% 100%, 0 100%); transform: translateY(22px) rotate(-2deg) scale(0.96); opacity: 0; }
+    }
+
+    @keyframes perforationShake {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(-4px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .printed-paper { animation-duration: 0.25s; }
+      .printed-paper::before { animation: none; }
+    }
+
+    @media (max-width: 860px) {
+      .page { padding-top: 32px; }
+      .app-grid { grid-template-columns: 1fr; }
+      .receipt-shell { position: static; }
+    }
+
+    @media (max-width: 560px) {
+      .panel, .receipt-shell { border-radius: 22px; }
+      .panel { padding: 18px; }
+      .form-row { grid-template-columns: 1fr; }
+      .actions { flex-direction: column; }
+      button { width: 100%; }
+      .expense-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">daily spending note</p>
+      <h1>오늘의 영수증</h1>
+      <p class="subtitle">하루의 소비를 작고 따뜻한 영수증으로 기록해 보세요. 입력한 내용은 이 브라우저에 자동 저장됩니다.</p>
+    </header>
+
+    <section class="app-grid" aria-label="지출 기록 앱">
+      <div class="panel">
+        <h2 class="section-title">지출 항목 입력</h2>
+        <form id="expenseForm">
+          <div class="form-row">
+            <label>항목명
+              <input id="name" type="text" placeholder="예: 라떼" required maxlength="40" />
+            </label>
+            <label>금액
+              <input id="amount" type="number" placeholder="4500" required min="0" step="1" inputmode="numeric" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>카테고리
+              <select id="category" required>
+                <option value="식비">식비</option>
+                <option value="카페">카페</option>
+                <option value="교통">교통</option>
+                <option value="쇼핑">쇼핑</option>
+                <option value="문화">문화</option>
+                <option value="기타">기타</option>
+              </select>
+            </label>
+            <label>결제수단
+              <select id="payment" required>
+                <option value="카드">카드</option>
+                <option value="현금">현금</option>
+                <option value="계좌이체">계좌이체</option>
+                <option value="간편결제">간편결제</option>
+              </select>
+            </label>
+          </div>
+          <label>메모
+            <textarea id="memo" placeholder="오늘의 소비에 남기고 싶은 한마디" maxlength="120"></textarea>
+          </label>
+          <div class="actions">
+            <button class="primary" type="submit">항목 추가</button>
+            <button class="secondary" id="saveImage" type="button">PNG로 저장</button>
+            <button class="ghost" id="clearAll" type="button">전체 삭제</button>
+          </div>
+        </form>
+
+        <div id="expenseList" class="expense-list" aria-live="polite"></div>
+      </div>
+
+      <aside class="receipt-shell" aria-label="영수증 미리보기">
+        <div id="receipt" class="receipt">
+          <div class="receipt-header">
+            <p class="receipt-title">오늘의 영수증</p>
+            <p id="todayDate" class="receipt-date"></p>
+          </div>
+          <div id="receiptItems" class="receipt-items"></div>
+          <div class="receipt-total">
+            <span>TOTAL</span>
+            <span id="totalAmount" class="amount">₩0</span>
+          </div>
+          <p class="receipt-footer">작은 기록이 내일의 다정한 습관이 됩니다.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="saveEffect" class="save-effect" aria-hidden="true">
+    <div id="printedPaper" class="printed-paper"></div>
+    <div class="save-caption">지지직… 영수증 저장 중</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "todayReceiptExpenses";
+    const form = document.querySelector("#expenseForm");
+    const expenseList = document.querySelector("#expenseList");
+    const receiptItems = document.querySelector("#receiptItems");
+    const totalAmount = document.querySelector("#totalAmount");
+    const todayDate = document.querySelector("#todayDate");
+    const saveImageButton = document.querySelector("#saveImage");
+    const clearAllButton = document.querySelector("#clearAll");
+    const saveEffect = document.querySelector("#saveEffect");
+    const printedPaper = document.querySelector("#printedPaper");
+
+    const formatter = new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 });
+    let expenses = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    function setToday() {
+      todayDate.textContent = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full" }).format(new Date());
+    }
+
+    function saveExpenses() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    }
+
+    function render() {
+      const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
+      totalAmount.textContent = formatter.format(total);
+
+      expenseList.innerHTML = expenses.length ? expenses.map(item => `
+        <article class="expense-card">
+          <div>
+            <strong>${escapeHtml(item.name)} · ${formatter.format(item.amount)}</strong>
+            <div class="expense-meta">${escapeHtml(item.category)} / ${escapeHtml(item.payment)}${item.memo ? ` · ${escapeHtml(item.memo)}` : ""}</div>
+          </div>
+          <button class="delete" type="button" data-id="${item.id}">삭제</button>
+        </article>
+      `).join("") : `<div class="empty">아직 기록된 지출이 없어요.</div>`;
+
+      receiptItems.innerHTML = expenses.length ? expenses.map(item => `
+        <div class="receipt-item">
+          <div class="receipt-main"><span>${escapeHtml(item.name)}</span><span>${formatter.format(item.amount)}</span></div>
+          <div class="receipt-detail">${escapeHtml(item.category)} · ${escapeHtml(item.payment)}${item.memo ? ` · ${escapeHtml(item.memo)}` : ""}</div>
+        </div>
+      `).join("") : `<p class="receipt-detail">지출 항목을 추가하면 이곳에 영수증이 만들어집니다.</p>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const newExpense = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        name: document.querySelector("#name").value.trim(),
+        amount: Number(document.querySelector("#amount").value),
+        category: document.querySelector("#category").value,
+        payment: document.querySelector("#payment").value,
+        memo: document.querySelector("#memo").value.trim()
+      };
+
+      if (!newExpense.name || newExpense.amount < 0) return;
+      expenses.push(newExpense);
+      saveExpenses();
+      render();
+      form.reset();
+      document.querySelector("#name").focus();
+    });
+
+    expenseList.addEventListener("click", event => {
+      if (!event.target.matches(".delete")) return;
+      expenses = expenses.filter(item => item.id !== event.target.dataset.id);
+      saveExpenses();
+      render();
+    });
+
+    clearAllButton.addEventListener("click", () => {
+      if (!expenses.length || !confirm("모든 지출 항목을 삭제할까요?")) return;
+      expenses = [];
+      saveExpenses();
+      render();
+    });
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function playTearSound() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+
+      const audioContext = new AudioContext();
+      const duration = 0.85;
+      const bufferSize = audioContext.sampleRate * duration;
+      const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+      const output = buffer.getChannelData(0);
+
+      for (let index = 0; index < bufferSize; index += 1) {
+        const progress = index / bufferSize;
+        const crackle = Math.random() * 2 - 1;
+        const tearPulse = Math.sin(progress * Math.PI * 92) * (1 - progress);
+        output[index] = (crackle * 0.46 + tearPulse * 0.18) * Math.pow(1 - progress, 0.55);
+      }
+
+      const noise = audioContext.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioContext.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.setValueAtTime(900, audioContext.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(3200, audioContext.currentTime + duration);
+
+      const gain = audioContext.createGain();
+      gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.22, audioContext.currentTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+
+      noise.connect(filter).connect(gain).connect(audioContext.destination);
+      noise.start();
+      noise.stop(audioContext.currentTime + duration);
+      noise.onended = () => audioContext.close();
+    }
+
+    async function runSaveEffect() {
+      printedPaper.innerHTML = document.querySelector("#receipt").outerHTML;
+      saveEffect.classList.remove("active");
+      printedPaper.style.animation = "none";
+      printedPaper.offsetHeight;
+      printedPaper.style.animation = "";
+      saveEffect.classList.add("active");
+      playTearSound();
+      await wait(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 260 : 1180);
+      saveEffect.classList.remove("active");
+      await wait(120);
+    }
+
+    saveImageButton.addEventListener("click", async () => {
+      const receipt = document.querySelector("#receipt");
+      saveImageButton.disabled = true;
+      saveImageButton.textContent = "저장 중...";
+
+      try {
+        await runSaveEffect();
+        const canvas = await html2canvas(receipt, { backgroundColor: null, scale: Math.min(window.devicePixelRatio || 1, 2) });
+        const link = document.createElement("a");
+        link.download = `today-receipt-${new Date().toISOString().slice(0, 10)}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      } finally {
+        saveImageButton.disabled = false;
+        saveImageButton.textContent = "PNG로 저장";
+      }
+    });
+
+    setToday();
+    render();
+  </script>
+</body>
+</html>
